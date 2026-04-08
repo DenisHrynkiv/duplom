@@ -1,0 +1,397 @@
+<!DOCTYPE html>
+<html lang="uk">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Метеостанція — Онлайн</title>
+<link href="https://fonts.googleapis.com/css2?family=Share+Tech+Mono&family=Exo+2:wght@300;400;600&display=swap" rel="stylesheet">
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+<style>
+:root {
+  --bg:     #0a0e0a;
+  --bg2:    #0f150f;
+  --bg3:    #141c14;
+  --green:  #39ff14;
+  --green2: #1a7a08;
+  --green3: #0d3d06;
+  --dim:    #4a6b44;
+  --text:   #c8dfc5;
+  --text2:  #6b8f66;
+  --border: #1e2e1e;
+  --red:    #ff4444;
+  --yellow: #ffd700;
+  --blue:   #44aaff;
+  --cyan:   #00ffcc;
+}
+* { box-sizing: border-box; margin: 0; padding: 0; }
+body {
+  font-family: 'Exo 2', sans-serif;
+  background: var(--bg);
+  color: var(--text);
+  min-height: 100vh;
+}
+body::before {
+  content: '';
+  position: fixed;
+  inset: 0;
+  background: repeating-linear-gradient(0deg, transparent, transparent 2px, rgba(57,255,20,0.015) 2px, rgba(57,255,20,0.015) 4px);
+  pointer-events: none;
+  z-index: 0;
+}
+
+/* ── Header ── */
+header {
+  position: relative; z-index: 1;
+  padding: 24px 24px 16px;
+  display: flex; align-items: flex-end; justify-content: space-between;
+  border-bottom: 1px solid var(--border);
+}
+.logo-title {
+  font-family: 'Share Tech Mono', monospace;
+  font-size: 1.4rem; color: var(--green);
+  letter-spacing: 2px;
+  text-shadow: 0 0 20px rgba(57,255,20,0.4);
+}
+.logo-sub { font-size: 0.72rem; color: var(--text2); letter-spacing: 4px; text-transform: uppercase; margin-top: 2px; }
+.header-right { display: flex; align-items: center; gap: 14px; }
+.badge {
+  font-family: 'Share Tech Mono', monospace;
+  font-size: 0.7rem; padding: 3px 10px; border-radius: 4px;
+  letter-spacing: 1px;
+}
+.badge-online  { background: var(--green3); color: var(--green); border: 1px solid var(--green2); }
+.badge-offline { background: #3d0606; color: var(--red); border: 1px solid #7a0808; }
+.badge-time    { background: var(--bg3); color: var(--text2); border: 1px solid var(--border); }
+.status-dot {
+  width: 8px; height: 8px; border-radius: 50%;
+  background: var(--green); box-shadow: 0 0 10px var(--green);
+  animation: pulse 2s infinite;
+}
+.status-dot.offline { background: var(--red); box-shadow: 0 0 10px var(--red); animation: none; }
+@keyframes pulse { 0%,100%{opacity:1} 50%{opacity:0.3} }
+
+/* ── Config panel ── */
+.config-panel {
+  position: relative; z-index: 1;
+  background: var(--bg2); border-bottom: 1px solid var(--border);
+  padding: 14px 24px;
+  display: flex; align-items: center; gap: 12px; flex-wrap: wrap;
+}
+.config-label { font-family: 'Share Tech Mono', monospace; font-size: 0.7rem; color: var(--text2); letter-spacing: 2px; }
+.config-input {
+  font-family: 'Share Tech Mono', monospace;
+  font-size: 0.8rem; padding: 6px 12px;
+  background: var(--bg3); border: 1px solid var(--border);
+  color: var(--text); border-radius: 4px; width: 180px;
+  outline: none; transition: border-color 0.2s;
+}
+.config-input:focus { border-color: var(--green2); }
+.config-btn {
+  font-family: 'Share Tech Mono', monospace;
+  font-size: 0.75rem; padding: 6px 16px;
+  background: var(--green3); border: 1px solid var(--green2);
+  color: var(--green); border-radius: 4px; cursor: pointer;
+  letter-spacing: 1px; transition: all 0.2s;
+}
+.config-btn:hover { background: var(--green2); box-shadow: 0 0 12px rgba(57,255,20,0.2); }
+.config-hint { font-size: 0.65rem; color: var(--dim); font-family: 'Share Tech Mono', monospace; letter-spacing: 1px; }
+
+/* ── Main ── */
+main { position: relative; z-index: 1; padding: 24px; max-width: 1200px; margin: 0 auto; }
+
+.section-label {
+  font-family: 'Share Tech Mono', monospace;
+  font-size: 0.65rem; color: var(--text2); letter-spacing: 4px;
+  text-transform: uppercase; margin-bottom: 14px;
+  display: flex; align-items: center; gap: 10px;
+}
+.section-label::after { content: ''; flex: 1; height: 1px; background: var(--border); }
+
+/* ── Cards ── */
+.cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 12px; margin-bottom: 32px; }
+.card {
+  background: var(--bg2); border: 1px solid var(--border);
+  border-radius: 8px; padding: 18px 20px;
+  position: relative; overflow: hidden; transition: border-color 0.2s;
+}
+.card::before { content: ''; position: absolute; top:0; left:0; width:3px; height:100%; background: var(--accent, var(--green)); opacity: 0.7; }
+.card:hover { border-color: var(--accent, var(--green)); }
+.card-label { font-size: 0.7rem; color: var(--text2); letter-spacing: 2px; text-transform: uppercase; margin-bottom: 8px; }
+.card-value { font-family: 'Share Tech Mono', monospace; font-size: 2rem; color: var(--accent, var(--green)); line-height: 1; text-shadow: 0 0 15px currentColor; }
+.card-unit  { font-size: 0.75rem; color: var(--text2); margin-top: 4px; }
+.card-age   { font-size: 0.65rem; color: var(--dim); margin-top: 6px; font-family: 'Share Tech Mono', monospace; }
+.card-temp  { --accent: #ff6b6b; }
+.card-voloh { --accent: var(--cyan); }
+.card-tysk  { --accent: var(--blue); }
+.card-svit  { --accent: var(--yellow); }
+.card-povit { --accent: var(--green); }
+
+/* ── Chart tabs ── */
+.chart-tabs { display: flex; gap: 6px; margin-bottom: 16px; flex-wrap: wrap; }
+.tab-btn {
+  font-family: 'Share Tech Mono', monospace; font-size: 0.72rem;
+  padding: 6px 14px; background: transparent;
+  border: 1px solid var(--border); color: var(--text2);
+  border-radius: 4px; cursor: pointer; transition: all 0.15s; letter-spacing: 1px;
+}
+.tab-btn:hover { border-color: var(--dim); color: var(--text); }
+.tab-btn.active { background: var(--bg3); border-color: var(--accent2, var(--green)); color: var(--accent2, var(--green)); }
+.tab-temp  { --accent2: #ff6b6b; }
+.tab-voloh { --accent2: var(--cyan); }
+.tab-tysk  { --accent2: var(--blue); }
+.tab-svit  { --accent2: var(--yellow); }
+.tab-povit { --accent2: var(--green); }
+
+/* ── Chart ── */
+.chart-wrap { background: var(--bg2); border: 1px solid var(--border); border-radius: 8px; padding: 20px; min-height: 280px; }
+.msg { font-family: 'Share Tech Mono', monospace; font-size: 0.8rem; letter-spacing: 2px; text-align: center; padding: 40px; color: var(--text2); }
+.msg.err { color: var(--red); }
+.msg.ok  { color: var(--green); }
+
+footer {
+  position: relative; z-index: 1;
+  text-align: center; padding: 20px;
+  font-size: 0.7rem; color: var(--text2);
+  font-family: 'Share Tech Mono', monospace;
+  letter-spacing: 2px; border-top: 1px solid var(--border);
+}
+</style>
+</head>
+<body>
+
+<header>
+  <div>
+    <div class="logo-title">&#9632; WEATHER STATION</div>
+    <div class="logo-sub">Онлайн-моніторинг &bull; Adafruit IO</div>
+  </div>
+  <div class="header-right">
+    <span id="status-badge" class="badge badge-offline">ОФЛАЙН</span>
+    <span id="last-update"  class="badge badge-time">оновлення: --</span>
+    <div id="dot" class="status-dot offline"></div>
+  </div>
+</header>
+
+<!-- Налаштування (вводиш один раз, зберігається в localStorage) -->
+<div class="config-panel">
+  <span class="config-label">AIO USER:</span>
+  <input id="aio-user" class="config-input" placeholder="твій_username" />
+  <span class="config-label">AIO KEY:</span>
+  <input id="aio-key"  class="config-input" placeholder="aio_xxxxxxxxxxxx" />
+  <button class="config-btn" onclick="saveConfig()">&#9654; Підключити</button>
+  <span class="config-hint">Дані зберігаються лише у твоєму браузері</span>
+</div>
+
+<main>
+  <div class="section-label">Поточні показники</div>
+  <div class="cards">
+    <div class="card card-temp">
+      <div class="card-label">Температура</div>
+      <div class="card-value" id="c-temp">--.-</div>
+      <div class="card-unit">градуси Цельсія</div>
+      <div class="card-age"  id="a-temp"></div>
+    </div>
+    <div class="card card-voloh">
+      <div class="card-label">Вологість</div>
+      <div class="card-value" id="c-voloh">--.-</div>
+      <div class="card-unit">відсотки</div>
+      <div class="card-age"  id="a-voloh"></div>
+    </div>
+    <div class="card card-tysk">
+      <div class="card-label">Тиск</div>
+      <div class="card-value" id="c-tysk">---.-</div>
+      <div class="card-unit">мм рт. ст.</div>
+      <div class="card-age"  id="a-tysk"></div>
+    </div>
+    <div class="card card-svit">
+      <div class="card-label">Освітленість</div>
+      <div class="card-value" id="c-svit">---</div>
+      <div class="card-unit">люкс</div>
+      <div class="card-age"  id="a-svit"></div>
+    </div>
+    <div class="card card-povit">
+      <div class="card-label">Якість повітря</div>
+      <div class="card-value" id="c-povit">----</div>
+      <div class="card-unit">ADC (0–4095)</div>
+      <div class="card-age"  id="a-povit"></div>
+    </div>
+  </div>
+
+  <!-- Графік -->
+  <div class="section-label">Графік (останні 100 записів)</div>
+  <div class="chart-tabs">
+    <button class="tab-btn tab-temp  active" onclick="switchTab('temp')">Температура</button>
+    <button class="tab-btn tab-voloh"        onclick="switchTab('voloh')">Вологість</button>
+    <button class="tab-btn tab-tysk"         onclick="switchTab('tysk')">Тиск</button>
+    <button class="tab-btn tab-svit"         onclick="switchTab('svit')">Освітленість</button>
+    <button class="tab-btn tab-povit"        onclick="switchTab('povit')">Повітря</button>
+  </div>
+  <div class="chart-wrap">
+    <div id="chart-msg" class="msg">Введи AIO дані і натисни «Підключити»</div>
+    <canvas id="myChart" style="display:none"></canvas>
+  </div>
+</main>
+
+<footer>ESP32 &bull; BME280 &bull; BH1750 &bull; DS3231 &bull; MQ-135 &bull; Adafruit IO Cloud</footer>
+
+<script>
+// ── Feeds: назви мають співпадати з кодом ESP ──
+const FEEDS = {
+  temp:  'weather-temp',
+  voloh: 'weather-voloh',
+  tysk:  'weather-tysk',
+  svit:  'weather-svit',
+  povit: 'weather-povit',
+};
+const COLORS = { temp:'#ff6b6b', voloh:'#00ffcc', tysk:'#44aaff', svit:'#ffd700', povit:'#39ff14' };
+const LABELS = {
+  temp:'Температура (°C)', voloh:'Вологість (%)',
+  tysk:'Тиск (мм рт.ст.)', svit:'Освітленість (lux)', povit:'Якість повітря (ADC)'
+};
+
+let aioUser = '', aioKey = '', activeTab = 'temp';
+let chartData = {}, chartInstance = null, pollTimer = null;
+
+// ── Config ──
+function loadConfig() {
+  aioUser = localStorage.getItem('aio_user') || '';
+  aioKey  = localStorage.getItem('aio_key')  || '';
+  document.getElementById('aio-user').value = aioUser;
+  document.getElementById('aio-key').value  = aioKey;
+}
+function saveConfig() {
+  aioUser = document.getElementById('aio-user').value.trim();
+  aioKey  = document.getElementById('aio-key').value.trim();
+  localStorage.setItem('aio_user', aioUser);
+  localStorage.setItem('aio_key',  aioKey);
+  startPolling();
+}
+
+// ── Adafruit IO fetch ──
+async function fetchFeed(feedKey) {
+  const url = `https://io.adafruit.com/api/v2/${aioUser}/feeds/${feedKey}/data?limit=100`;
+  const r = await fetch(url, { headers: { 'X-AIO-Key': aioKey } });
+  if (!r.ok) throw new Error('HTTP ' + r.status);
+  return await r.json();          // масив { value, created_at }
+}
+
+async function fetchAllLatest() {
+  if (!aioUser || !aioKey) return;
+  try {
+    const results = await Promise.all(
+      Object.entries(FEEDS).map(([key, feed]) => fetchFeed(feed).then(d => ({ key, data: d })))
+    );
+
+    // Поточні значення (перший елемент = найновіший)
+    results.forEach(({ key, data }) => {
+      if (!data.length) return;
+      const latest = data[0];
+      const val    = parseFloat(latest.value);
+      const when   = new Date(latest.created_at);
+      const ago    = Math.round((Date.now() - when) / 1000);
+
+      document.getElementById('c-' + key).textContent =
+        key === 'svit' || key === 'povit' ? Math.round(val) : val.toFixed(1);
+
+      const agoStr = ago < 60 ? ago + ' сек тому'
+                   : ago < 3600 ? Math.round(ago/60) + ' хв тому'
+                   : Math.round(ago/3600) + ' год тому';
+      document.getElementById('a-' + key).textContent = agoStr;
+
+      // Зберігаємо для графіків (дані вже від нового до старого → реверс)
+      chartData[key] = data.slice().reverse().map(d => ({
+        v: parseFloat(d.value),
+        t: new Date(d.created_at),
+      }));
+    });
+
+    // Статус
+    const firstTime = results[0]?.data[0]?.created_at;
+    const secAgo = firstTime ? Math.round((Date.now() - new Date(firstTime)) / 1000) : null;
+    const online = secAgo !== null && secAgo < 60;
+
+    document.getElementById('dot').className = 'status-dot' + (online ? '' : ' offline');
+    document.getElementById('status-badge').textContent = online ? 'ОНЛАЙН' : 'НЕ АКТИВНИЙ';
+    document.getElementById('status-badge').className   = 'badge ' + (online ? 'badge-online' : 'badge-offline');
+    document.getElementById('last-update').textContent  = 'оновлено: ' + new Date().toLocaleTimeString('uk');
+
+    renderChart(activeTab);
+  } catch(e) {
+    console.error('[AIO]', e);
+    document.getElementById('status-badge').textContent = 'ПОМИЛКА';
+    document.getElementById('status-badge').className   = 'badge badge-offline';
+    document.getElementById('chart-msg').textContent    = 'Помилка: ' + e.message + ' — перевір AIO KEY та USERNAME';
+    document.getElementById('chart-msg').className      = 'msg err';
+    document.getElementById('chart-msg').style.display  = 'block';
+    document.getElementById('myChart').style.display    = 'none';
+  }
+}
+
+// ── Chart ──
+function renderChart(field) {
+  if (!chartData[field] || !chartData[field].length) return;
+  document.getElementById('chart-msg').style.display = 'none';
+  document.getElementById('myChart').style.display   = 'block';
+
+  const data   = chartData[field];
+  const labels = data.map(d => {
+    const t = d.t;
+    return (t.getDate()+'.'+(t.getMonth()+1)+' '+
+            String(t.getHours()).padStart(2,'0')+':'+
+            String(t.getMinutes()).padStart(2,'0'));
+  });
+  const values = data.map(d => d.v);
+  const color  = COLORS[field];
+
+  if (chartInstance) chartInstance.destroy();
+  const ctx = document.getElementById('myChart').getContext('2d');
+  chartInstance = new Chart(ctx, {
+    type: 'line',
+    data: {
+      labels,
+      datasets: [{ label: LABELS[field], data: values, borderColor: color,
+        backgroundColor: color+'18', borderWidth: 2, pointRadius: 3,
+        pointHoverRadius: 5, pointBackgroundColor: color, tension: 0.3, fill: true }]
+    },
+    options: {
+      responsive: true,
+      interaction: { mode: 'index', intersect: false },
+      plugins: {
+        legend: { labels: { color: '#6b8f66', font: { family: 'Share Tech Mono', size: 11 } } },
+        tooltip: {
+          backgroundColor: '#0f150f', borderColor: color, borderWidth: 1,
+          titleColor: color, bodyColor: '#c8dfc5',
+          titleFont: { family: 'Share Tech Mono' }, bodyFont: { family: 'Share Tech Mono' },
+        }
+      },
+      scales: {
+        x: { ticks: { color:'#4a6b44', font:{family:'Share Tech Mono',size:10}, maxTicksLimit:12, maxRotation:45 }, grid:{color:'#1e2e1e'} },
+        y: { ticks: { color:'#4a6b44', font:{family:'Share Tech Mono',size:10} }, grid:{color:'#1e2e1e'} }
+      }
+    }
+  });
+}
+
+function switchTab(field) {
+  activeTab = field;
+  document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+  document.querySelector('.tab-' + field).classList.add('active');
+  renderChart(field);
+}
+
+// ── Polling ──
+function startPolling() {
+  if (pollTimer) clearInterval(pollTimer);
+  document.getElementById('chart-msg').textContent   = 'Завантаження даних...';
+  document.getElementById('chart-msg').className     = 'msg ok';
+  document.getElementById('chart-msg').style.display = 'block';
+  document.getElementById('myChart').style.display   = 'none';
+  fetchAllLatest();
+  pollTimer = setInterval(fetchAllLatest, 15000);  // оновлення кожні 15 сек
+}
+
+// ── Init ──
+loadConfig();
+if (aioUser && aioKey) startPolling();
+</script>
+</body>
+</html>
